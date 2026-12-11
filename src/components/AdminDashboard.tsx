@@ -24,12 +24,7 @@ import {
 export function AdminDashboard() {
   // Passcode session state kept strictly in React memory
   const [adminToken, setAdminToken] = useState<string | null>(null);
-  const [passcodeConfig, setPasscodeConfig] = useState<{
-    configuredViaEnv: boolean;
-    hasClaimedPasscode: boolean;
-  } | null>(null);
   const [passcodeInput, setPasscodeInput] = useState('');
-  const [passcodeConfirm, setPasscodeConfirm] = useState('');
   const [passcodeError, setPasscodeError] = useState<string | null>(null);
   const [passcodeLoading, setPasscodeLoading] = useState(false);
 
@@ -57,15 +52,6 @@ export function AdminDashboard() {
   // Table search & filter
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
-
-  useEffect(() => {
-    fetch('/api/admin/auth-status')
-      .then((r) => r.json())
-      .then((data) => setPasscodeConfig(data))
-      .catch(() =>
-        setPasscodeConfig({ configuredViaEnv: false, hasClaimedPasscode: false })
-      );
-  }, []);
 
   const fetchAdminData = useCallback(
     async (silent = false) => {
@@ -145,44 +131,28 @@ export function AdminDashboard() {
   const handlePasscodeSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setPasscodeError(null);
-
-    const needsInitialSetup =
-      passcodeConfig !== null &&
-      !passcodeConfig.configuredViaEnv &&
-      !passcodeConfig.hasClaimedPasscode;
-
-    if (needsInitialSetup) {
-      if (passcodeInput.length < 6) {
-        setPasscodeError('Choose a passcode of at least 6 characters.');
-        return;
-      }
-      if (passcodeInput !== passcodeConfirm) {
-        setPasscodeError('Passcodes do not match.');
-        return;
-      }
-    }
-
     setPasscodeLoading(true);
     try {
-      const endpoint = needsInitialSetup
-        ? '/api/admin/setup-passcode'
-        : '/api/admin/login';
-      const resp = await fetch(endpoint, {
+      const resp = await fetch('/api/admin/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ passcode: passcodeInput }),
       });
-      const data = (await resp.json()) as { token?: string; error?: string };
+      const raw = await resp.text();
+      let data: { token?: string; error?: string } = {};
+      try {
+        data = raw ? (JSON.parse(raw) as { token?: string; error?: string }) : {};
+      } catch {
+        data = {};
+      }
       if (!resp.ok || !data.token) {
-        setPasscodeError(data.error || 'Authentication failed.');
+        setPasscodeError(
+          data.error || `Authentication failed (HTTP ${resp.status}).`
+        );
         return;
       }
       setAdminToken(data.token);
       setPasscodeInput('');
-      setPasscodeConfirm('');
-      if (needsInitialSetup) {
-        setPasscodeConfig({ configuredViaEnv: false, hasClaimedPasscode: true });
-      }
     } catch (err) {
       setPasscodeError(
         err instanceof Error ? err.message : 'Unable to verify passcode.'
@@ -376,11 +346,6 @@ export function AdminDashboard() {
 
   // --- ADMIN PASSCODE GATE ---
   if (!adminToken) {
-    const needsInitialSetup =
-      passcodeConfig !== null &&
-      !passcodeConfig.configuredViaEnv &&
-      !passcodeConfig.hasClaimedPasscode;
-
     return (
       <section className="max-w-md mx-auto px-4 sm:px-6 py-16">
         <div className="bg-white border border-stone-200 rounded-2xl p-7 sm:p-8 space-y-6">
@@ -403,37 +368,18 @@ export function AdminDashboard() {
             className="space-y-4 pt-3 border-t border-stone-200/80"
           >
             <p className="text-xs font-semibold text-[#1B4332]">
-              {needsInitialSetup
-                ? 'Set Initial Admin Passcode'
-                : 'Enter Admin Passcode'}
+              Enter Admin Passcode
             </p>
-            {needsInitialSetup && (
-              <p className="text-xs text-[#1F2937]/70 leading-relaxed">
-                No server passcode is configured yet. Create an admin passcode (minimum 6 characters) to protect farmer verification records across all devices.
-              </p>
-            )}
 
             <input
               type="password"
               required
               value={passcodeInput}
               onChange={(e) => setPasscodeInput(e.target.value)}
-              placeholder={needsInitialSetup ? 'Create admin passcode' : 'Enter passcode'}
+              placeholder="Enter passcode"
               aria-label="Admin passcode"
               className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 bg-[#FAF9F6]/50 text-sm text-[#1F2937] focus:outline-none focus:ring-2 focus:ring-[#1B4332]/20 focus:border-[#1B4332]"
             />
-
-            {needsInitialSetup && (
-              <input
-                type="password"
-                required
-                value={passcodeConfirm}
-                onChange={(e) => setPasscodeConfirm(e.target.value)}
-                placeholder="Confirm admin passcode"
-                aria-label="Confirm admin passcode"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 bg-[#FAF9F6]/50 text-sm text-[#1F2937] focus:outline-none focus:ring-2 focus:ring-[#1B4332]/20 focus:border-[#1B4332]"
-              />
-            )}
 
             {passcodeError && (
               <p role="alert" className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
@@ -443,13 +389,11 @@ export function AdminDashboard() {
 
             <button
               type="submit"
-              disabled={passcodeLoading || passcodeConfig === null}
+              disabled={passcodeLoading}
               className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#153527] text-white text-sm font-semibold transition-colors disabled:opacity-50 cursor-pointer min-h-[44px]"
             >
               {passcodeLoading && <Loader2 className="w-4 h-4 animate-spin" />}
-              <span>
-                {needsInitialSetup ? 'Save Passcode & Unlock' : 'Unlock Admin Console'}
-              </span>
+              <span>Unlock Admin Console</span>
             </button>
           </form>
         </div>
