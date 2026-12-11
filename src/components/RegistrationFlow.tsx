@@ -441,7 +441,7 @@ export function RegistrationFlow({ currentUser, onTrackRef }: RegistrationFlowPr
                 htmlFor="reg-phone"
                 className="block text-sm font-medium text-[#1F2937] mb-1.5"
               >
-                Phone Number (SMS Verification ID sent here)
+                Phone Number (OTP sent here by SMS)
               </label>
               <div className="flex gap-2">
                 <select
@@ -645,17 +645,49 @@ export function RegistrationFlow({ currentUser, onTrackRef }: RegistrationFlowPr
       {/* STEP 3: CONFIRMATION CARD (Unique ID intentionally hidden from screen) */}
       {step === 'confirmed' && submitted && (
         <div className="space-y-6">
-          <div className="p-5 rounded-2xl bg-[#52B788]/10 border border-[#52B788]/30 space-y-2">
-            <div className="flex items-center gap-2.5 text-[#1B4332]">
-              <CheckCircle2 className="w-6 h-6 shrink-0" />
-              <h3 className="text-xl font-bold">Registration Submitted!</h3>
+          <div
+            className={`p-5 rounded-2xl border space-y-2 ${
+              submitted.smsStatus === 'Sent'
+                ? 'bg-[#52B788]/10 border-[#52B788]/30'
+                : 'bg-[#D4A373]/15 border-[#D4A373]/40'
+            }`}
+          >
+            <div
+              className={`flex items-center gap-2.5 ${
+                submitted.smsStatus === 'Sent' ? 'text-[#1B4332]' : 'text-[#92400E]'
+              }`}
+            >
+              {submitted.smsStatus === 'Sent' ? (
+                <CheckCircle2 className="w-6 h-6 shrink-0" />
+              ) : (
+                <AlertTriangle className="w-6 h-6 shrink-0" />
+              )}
+              <h3 className="text-xl font-bold">
+                {submitted.smsStatus === 'Sent'
+                  ? 'Registration Submitted!'
+                  : 'Registration Saved — SMS Not Delivered'}
+              </h3>
             </div>
             <p className="text-sm text-[#1F2937]/85 leading-relaxed">
-              Registration Submitted! Your Unique Verification ID has been sent via SMS to{' '}
-              <span className="font-mono font-semibold text-[#1B4332]">
-                {submitted.maskedPhone}
-              </span>
-              . Please keep it safe and share it with our admin/collection team for verification.
+              {submitted.smsStatus === 'Sent' ? (
+                <>
+                  A one-time verification code has been sent by SMS to{' '}
+                  <span className="font-mono font-semibold text-[#1B4332]">
+                    {submitted.maskedPhone}
+                  </span>
+                  . Please provide this code to the admin/collection team to verify your
+                  registration.
+                </>
+              ) : (
+                <>
+                  Your registration was saved, but Twilio could not deliver the verification
+                  code to{' '}
+                  <span className="font-mono font-semibold text-[#92400E]">
+                    {submitted.maskedPhone}
+                  </span>
+                  . Resolve the SMS issue below, then resend the code.
+                </>
+              )}
             </p>
           </div>
 
@@ -714,13 +746,22 @@ export function RegistrationFlow({ currentUser, onTrackRef }: RegistrationFlowPr
                     : 'SMS Configuration Needed:'}
                 </p>
                 <p>{submitted.smsError}</p>
+                {submitted.smsProvider === 'twilio-verify' &&
+                  /21608/i.test(submitted.smsError) && (
+                    <p className="text-[#1F2937]/80 pt-1 border-t border-[#D4A373]/30">
+                      This Twilio trial account can send verification codes only to recipient
+                      numbers verified in Twilio. Verify this phone number in the Twilio
+                      Console, or upgrade the account, then click{' '}
+                      <span className="font-semibold">Resend verification OTP</span>.
+                    </p>
+                  )}
                 {(submitted.smsProvider === 'twilio' ||
                   submitted.smsProvider === 'twilio-verify') &&
-                  /(572002|572006|21608|verified|trial)/i.test(submitted.smsError) && (
+                  /572002|572006/i.test(submitted.smsError) && (
                     <p className="text-[#1F2937]/80 pt-1 border-t border-[#D4A373]/30">
-                      Twilio Trial Note: Confirm <span className="font-semibold">India (+91)</span> is
-                      enabled under <span className="font-semibold">Verify / Messaging Geo Permissions</span>{' '}
-                      in your Twilio Console, then click <span className="font-semibold">Resend Unique ID via SMS</span>.
+                      Check that India (+91) is enabled in Twilio Verify / Messaging Geo
+                      Permissions, then click{' '}
+                      <span className="font-semibold">Resend verification OTP</span>.
                     </p>
                   )}
                 {!submitted.smsProvider && submitted.envCheck && (
@@ -767,7 +808,7 @@ export function RegistrationFlow({ currentUser, onTrackRef }: RegistrationFlowPr
                   <RefreshCw className="w-3.5 h-3.5" />
                 )}
                 <span>
-                  {resendingSms ? 'Sending SMS...' : 'Resend Unique ID via SMS'}
+                  {resendingSms ? 'Sending OTP...' : 'Resend verification OTP'}
                 </span>
               </button>
             </div>

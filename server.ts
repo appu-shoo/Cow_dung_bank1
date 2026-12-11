@@ -1,30 +1,26 @@
-import express, { type Request, type Response } from 'express';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { app } from './server/app.ts';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const PORT = Number(process.env.PORT || 3000);
-
 async function startServer() {
-  if (process.env.NODE_ENV !== 'production') {
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
-    });
-    app.use(vite.middlewares);
-  } else {
-    const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req: Request, res: Response) => {
-      res.sendFile(path.join(distDir, 'index.html'));
-    });
+  if (process.env.NODE_ENV === 'production' || process.env.VERCEL === '1') {
+    throw new Error('Production requests must be handled by the Vercel serverless API functions.');
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Server listening on http://0.0.0.0:${PORT}`);
+  const { createServer: createViteServer } = await import('vite');
+  const vite = await createViteServer({
+    server: { middlewareMode: true },
+    appType: 'spa',
+  });
+  app.use(vite.middlewares);
+
+  const requestedPort = process.env.PORT ? Number(process.env.PORT) : 0;
+  if (!Number.isInteger(requestedPort) || requestedPort < 0 || requestedPort > 65535) {
+    throw new Error('PORT must be an integer between 0 and 65535.');
+  }
+  const server = app.listen(requestedPort, '0.0.0.0', () => {
+    const address = server.address();
+    const port =
+      typeof address === 'object' && address !== null ? address.port : requestedPort;
+    console.log(`Development server listening on port ${port}.`);
   });
 }
 

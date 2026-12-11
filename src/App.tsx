@@ -12,7 +12,7 @@ const CIRCULAR_LOOP = [
   {
     step: '01. Register Biomass',
     detail:
-      'Log cow dung or crop residue volume and receive your Unique Verification ID via SMS.',
+      'Log cow dung or crop residue volume and receive a one-time verification code by SMS.',
   },
   {
     step: '02. GPS Milk-Run Collection',
@@ -200,7 +200,7 @@ export default function App() {
                         Live Farmer Registration
                       </h2>
                       <p className="text-sm sm:text-base text-[#1F2937]/75 leading-relaxed">
-                        Once submitted, your Unique Verification ID is sent directly via SMS to your mobile phone for pickup verification.
+                        Once submitted, a one-time verification code is sent by SMS to your mobile phone.
                       </p>
                     </div>
 

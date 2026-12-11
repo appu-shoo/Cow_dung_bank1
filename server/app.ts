@@ -4,9 +4,11 @@ import express, {
   type RequestHandler,
   type Response,
 } from 'express';
+import 'dotenv/config';
 import crypto from 'node:crypto';
 import {
   DatabaseConfigError,
+  ensureSchemaInitialized,
   getDb,
   isDatabaseConfigured,
   mapClusterRow,
@@ -715,7 +717,6 @@ async function dispatchSms(toPhoneRaw: string, messageBody: string): Promise<Sms
   const statusSummary = Object.entries(envCheck)
     .map(([key, state]) => `${key}: ${state}`)
     .join(', ');
-
   return {
     success: false,
     status: 'Failed',
@@ -872,16 +873,29 @@ export function createApp() {
     next();
   });
 
+  app.use(
+    '/api',
+    asyncHandler(async (_req: Request, _res: Response, next: NextFunction) => {
+      await ensureSchemaInitialized();
+      next();
+    })
+  );
+
   // --- Healthcheck ---
   app.get('/api/health', (_req: Request, res: Response) => {
+    const twilioConfigured = Boolean(
+      readRuntimeSecret('TWILIO_ACCOUNT_SID') &&
+        readRuntimeSecret('TWILIO_AUTH_TOKEN') &&
+        readRuntimeSecret('TWILIO_VERIFY_SERVICE_SID')
+    );
     res.json({
       ok: true,
       databaseConfigured: isDatabaseConfigured(),
-      twilioVerifyConfigured: Boolean(
-        readRuntimeSecret('TWILIO_ACCOUNT_SID') &&
-          readRuntimeSecret('TWILIO_AUTH_TOKEN') &&
-          readRuntimeSecret('TWILIO_VERIFY_SERVICE_SID')
-      ),
+      databaseMode: (process.env.DATABASE_URL || '').trim()
+        ? 'PostgreSQL'
+        : 'Local SQLite',
+      twilioVerifyConfigured: twilioConfigured,
+      smsMode: twilioConfigured ? 'Twilio Verify' : 'Not configured',
     });
   });
 
